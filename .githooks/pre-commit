@@ -3,6 +3,8 @@
 #  - .clx : XML 문법 검사 + 충돌 마커
 #  - .js  : "화면 JS"(같은 이름의 .clx 가 있는 .js)만 문법 검사 + 충돌 마커
 #           thirdparty, 라이브러리, 워커 등 화면과 무관한 .js 는 검사하지 않음
+#           + 금지패턴(eval, console, debugger, alert, 비밀번호 하드코딩) - 이번에 추가·변경된 줄만
+#  - .clx 금지패턴: 컨트롤 ID 접두어 위반, style 색상 하드코딩, 서브미션 절대 URL - 추가·변경된 줄만
 # 긴급 우회: git commit --no-verify
 
 errors=0
@@ -54,11 +56,17 @@ if [ "$has_node" -eq 1 ]; then
     | node "$hook_dir/check-xml.js" || echo x >> "$tmp/err"
 fi
 
+# ---- 3) 금지패턴 (화면 JS·.clx 의 추가·변경된 줄) ----
+if [ "$has_node" -eq 1 ]; then
+  $GIT diff --cached --name-only --diff-filter=ACM -z -- '*.js' '*.clx' \
+    | node "$hook_dir/check-forbidden.js" || echo x >> "$tmp/err"
+fi
+
 if [ -s "$tmp/err" ]; then
   echo "[pre-commit] 실패: 위 항목을 수정한 뒤 다시 커밋하세요. (우회: git commit --no-verify)"
   exit 1
 fi
 
-[ "$has_node" -eq 0 ] && echo "[pre-commit] node 미설치: 문법 검사는 건너뜀 (충돌 마커만 검사)"
+[ "$has_node" -eq 0 ] && echo "[pre-commit] node 미설치: 문법·금지패턴 검사는 건너뜀 (충돌 마커만 검사)"
 echo "[pre-commit] 통과"
 exit 0
